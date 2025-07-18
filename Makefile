@@ -5,7 +5,8 @@ WGET:=wget --quiet
 
 # 下载数据
 .PHONY: datas
-datas: $(seeds:%=data/%.h5)
+datas:=$(zs:%=data/%.h5)
+datas: $(datas)
 data/%.h5:
 	@mkdir -p $(@D)
 	$(WGET) -P $(@D) $(BASE_URL)$*.h5 
