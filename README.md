@@ -78,4 +78,4 @@ $\log \mathcal{L}=\sum_{i=1}^N(-\int_0^TR(r_i,\theta_i,t)\mathrm{d}t + \sum_{j=1
 
 评分时, 会将你的 probe 函数 $R(r,\theta,t)$ 输入到 $\log \mathcal{L}$ 中。所以评分实际上是个 log likelihood，因此可能有负值。分数越大越好。
 
-各位的每次触发 CI 的评分，以及分数排名（以最后一次提交为准），见[网页](待补充)。
+各位的每次触发 CI 的评分，以及分数排名（以最后一次提交为准），见[网页](https://leaderboard.thudep.com/)。
