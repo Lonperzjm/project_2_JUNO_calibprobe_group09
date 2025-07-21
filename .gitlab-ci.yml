@@ -1,0 +1,13 @@
+juno-probe:
+  image: ghcr.io/adamanteye/debian-builder:latest
+  stage: deploy
+  script: |
+    export JUNOPROBE_SCORE=result
+    make score > log || (cat log; exit 1)
+    echo "Your result is $(cat result)"
+    curl -L --fail-with-body 'https://leaderboard.thudep.com/' \
+      -H 'Content-Type: application/json' \
+      -d "{\"team\":\"${CI_PROJECT_NAME}\",\"score\":$(cat result | cut -d , -f 1),\"time\":\"$(date --rfc-3339=seconds)\",\"secret\":\"${PD_SECRET}\"}" && echo "Successfully uploaded score!"
+  when: manual
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

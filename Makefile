@@ -1,6 +1,6 @@
 zs:=$(shell echo 0 {1000..15500..500} 15800 16000 16300 16700 16900 17100 17300 17500 17700)
 
-BASE_URL:= 
+BASE_URL:=
 WGET:=wget --quiet
 
 # 下载数据
@@ -9,23 +9,23 @@ datas:=$(zs:%=data/%.h5)
 datas: $(datas)
 data/%.h5:
 	@mkdir -p $(@D)
-	$(WGET) -P $(@D) $(BASE_URL)$*.h5 
+	$(WGET) -P $(@D) $(BASE_URL)$*.h5
 # 测试集
 concat.h5:
 	$(WGET) $(BASE_URL)concat.h5
 
 
 # 数据预处理
-pre/%/s.pq pre/%/t.pq &: geo.h5 $(datas) 
+pre/%/s.pq pre/%/t.pq &: geo.h5 $(datas)
 	mkdir -p $(@D)
 	python3 hist.py -g $< -i $(wordlist 2, $(words $^), $^) -o pre/$*/s.pq pre/$*/t.pq -b $(word 1,$(subst _, ,$*)) -t $(word 2,$(subst _, ,$*))
 
 # 训练
-GAM/%/model.rds: pre/%/s.pq pre/%/t.pq 
+GAM/%/model.rds: pre/%/s.pq pre/%/t.pq
 	mkdir -p $(@D)
 	./gam.R --ipt $^ --b $(word 1,$(subst _, ,$*)) --t $(word 2,$(subst _, ,$*)) --opt $@ > $@.log
 
-GBM/%/model.pkl: pre/%/s.pq pre/%/t.pq 
+GBM/%/model.pkl: pre/%/s.pq pre/%/t.pq
 	mkdir -p $(@D)
 	python3 gbm.py -i $^ -o $@ > $@.log
 
@@ -67,14 +67,3 @@ clean:
 
 .SECONDARY:
 .DELETE_ON_ERROR:
-
-
-
-
-
-
-
-
-
-
-
