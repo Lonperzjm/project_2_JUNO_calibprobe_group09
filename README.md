@@ -12,20 +12,20 @@
 
 包含 10000 个顶点.
 
-| 名称      | 说明             |
-| --------- | ---------------- |
-| `EventID` | 事件编号         |
-| `x`       | 顶点坐标x/mm     |
-| `y`       | 顶点坐标y/mm     |
-| `z`       | 顶点坐标z/mm     |
+| 名称      | 说明         |
+| --------- | ------------ |
+| `EventID` | 事件编号     |
+| `x`       | 顶点坐标x/mm |
+| `y`       | 顶点坐标y/mm |
+| `z`       | 顶点坐标z/mm |
 
 **`PETruth`**
 
-| 名称        | 说明                |
-| ----------- | ------------------- |
-| `EventID`   | 事件编号            |
-| `ChannelID` | PMT 编号            |
-| `PETime`    | PE 击中时间/ns      |
+| 名称        | 说明           |
+| ----------- | -------------- |
+| `EventID`   | 事件编号       |
+| `ChannelID` | PMT 编号       |
+| `PETime`    | PE 击中时间/ns |
 
 几何文件沿用一阶段的`geo.h5`，其格式为：
 
@@ -56,7 +56,8 @@
 5. 如无特别需求，不要将训练模型等中间文件push上来。超过10M的大文件绝对禁止push，如果违反，扣光白盒分。
 
 ## Makefile说明
-- 运行 `make score_{GAM}{GBM}%` 可以得到相应模型的分数。这里%的形式是 **数字_数字**，用来指定用于模型训练的网格数据的分bin数，如：`20_50` 意味着空间上划分20个bin，时间上划分50个bin。更详细内容可以参阅代码。
+
+- 运行 `make score_{GAM}{GBM}%` 可以得到相应模型的分数。这里%的形式是 **数字\_数字**，用来指定用于模型训练的网格数据的分bin数，如：`20_50` 意味着空间上划分20个bin，时间上划分50个bin。更详细内容可以参阅代码。
 
 - 运行 `make draw/{GAM}{GBM}%.pdf` 可以得到相应的图。%含义和之前相同。
 
@@ -78,4 +79,4 @@ $\log \mathcal{L}=\sum_{i=1}^N(-\int_0^TR(r_i,\theta_i,t)\mathrm{d}t + \sum_{j=1
 
 评分时, 会将你的 probe 函数 $R(r,\theta,t)$ 输入到 $\log \mathcal{L}$ 中。所以评分实际上是个 log likelihood，因此可能有负值。分数越大越好。
 
-各位的每次触发 CI 的评分，以及分数排名（以最后一次提交为准），见[网页](https://leaderboard.thudep.com/)。
+各位的每次触发 CI 的评分，以及分数排名（以最后一次提交为准），见[排行榜](https://leaderboard.thudep.com/)。此外，CI 的镜像基于[`python:3.13.5-bookworm`](https://github.com/adamanteye/images/blob/physics-data/Dockerfile)并且打包了数据集，如果镜像中不存在你想要的库，请联系助教修改镜像或在 Makefile 中用 pip 添加清华源进行安装。

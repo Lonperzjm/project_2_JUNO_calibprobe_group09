@@ -1,8 +1,11 @@
 juno-probe:
-  image: ghcr.io/adamanteye/debian-builder:latest
+  image: docker.thudep.com/thudep/physics-data:latest
   stage: deploy
+  tags:
+    - containerd
   script: |
     export JUNOPROBE_SCORE=result
+    ln -s /srv data
     make score > log || (cat log; exit 1)
     echo "Your result is $(cat result)"
     curl -L --fail-with-body 'https://leaderboard.thudep.com/' \
