@@ -1,12 +1,12 @@
+SHELL:=/bin/bash
 zs:=$(shell echo 0 {1000..15500..500} 15800 16000 16300 16700 16900 17100 17300 17500 17700)
-
 BASE_URL:=https://heloise.thudep.com:9000/
 WGET:=wget --quiet
 
 # 下载数据
 .PHONY: datas
 datas:=$(zs:%=data/%.h5)
-datas: $(datas)
+datas: $(datas) concat.h5
 data/%.h5:
 	@mkdir -p $(@D)
 	$(WGET) -P $(@D) $(BASE_URL)$*.h5

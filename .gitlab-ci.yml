@@ -6,6 +6,7 @@ juno-probe:
   script: |
     export JUNOPROBE_SCORE=result
     ln -s /srv data
+    ln -s /srv/concat.h5 concat.h5
     make score > log || (cat log; exit 1)
     echo "Your result is $(cat result)"
     curl -L --fail-with-body 'https://leaderboard.thudep.com/' \
