@@ -1,5 +1,7 @@
 juno-probe:
-  image: docker.thudep.com/thudep/physics-data:latest
+  image:
+    name: docker.thudep.com/thudep/physics-data:latest
+    entrypoint: [""]
   stage: deploy
   tags:
     - containerd
