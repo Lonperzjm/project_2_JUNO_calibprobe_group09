@@ -3,6 +3,7 @@ __pycache__/
 
 GAM/
 GBM/
+MLP/
 pre/
 data/
 draw/
