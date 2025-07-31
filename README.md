@@ -55,11 +55,38 @@
 
 5. 如无特别需求，不要将训练模型等中间文件push上来。超过10M的大文件绝对禁止push，如果违反，扣光白盒分。
 
+## 模型方法
+
+项目提供了三种建模方法：
+
+### GAM (Generalized Additive Model)
+
+在 `gam.R` 中实现，使用R语言的GAM包
+
+### GBM (Gradient Boosting Machine)
+
+在 `gbm.py` 中实现，使用LightGBM
+
+### MLP (Multi-Layer Perceptron)
+
+在 `mlp.py` 中实现，使用PyTorch深度学习框架：
+
+- **输入**：$(r,\theta,t)$ 三维特征
+- **输出**：$R(r,\theta,t)$ 强度函数
+- **损失**：直接优化泊松过程的对数似然
+- **特点**：端到端学习，表达能力强，可微分
+
+**MLP依赖安装**：
+
+```bash
+pip install torch pyarrow tqdm
+```
+
 ## Makefile说明
 
-- 运行 `make score_{GAM}{GBM}%` 可以得到相应模型的分数。这里%的形式是 **数字\_数字**，用来指定用于模型训练的网格数据的分bin数，如：`20_50` 意味着空间上划分20个bin，时间上划分50个bin。更详细内容可以参阅代码。
+- 运行 `make score_{GAM|GBM|MLP}%` 可以得到相应模型的分数。这里%的形式是 **数字\_数字**，用来指定用于模型训练的网格数据的分bin数，如：`20_50` 意味着空间上划分20个bin，时间上划分50个bin。更详细内容可以参阅代码。
 
-- 运行 `make draw/{GAM}{GBM}%.pdf` 可以得到相应的图。%含义和之前相同。
+- 运行 `make draw/{GAM|GBM|MLP}%.pdf` 可以得到相应的图。%含义和之前相同。
 
 - 我们定义了默认target，`make score` 和 `make draw` 就可以评分和画图，`Makefile`中已经通过`default_method`和`default_bins`为该target指定了默认模型，你可以修改它。排行榜上的分数以`make score`结果为准。
 

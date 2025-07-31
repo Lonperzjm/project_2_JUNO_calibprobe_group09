@@ -28,8 +28,12 @@ GBM/%/model.pkl: pre/%/s.pq pre/%/t.pq
 	mkdir -p $(@D)
 	python3 gbm.py -i $^ -o $@ > $@.log
 
+MLP/%/model.pkl: pre/%/s.pq pre/%/t.pq
+	mkdir -p $(@D)
+	python3 mlp.py -i $^ -o $@ --epochs 200 --lr 1e-3 --hidden 128 --layers 3 > $@.log
+
 # 默认版本
-default_method := GAM
+default_method := MLP
 default_bins := 20_30
 
 # 绘图
@@ -42,6 +46,10 @@ draw/GBM%.pdf: concat.h5 GBM/%/model.pkl
 	mkdir -p $(@D)
 	python3 draw.py draw --type GBM --model $(word 2,$^) --concat $< -o $@
 
+draw/MLP%.pdf: concat.h5 MLP/%/model.pkl
+	mkdir -p $(@D)
+	python3 draw.py draw --type MLP --model $(word 2,$^) --concat $< -o $@
+
 draw: draw/$(default_method)$(default_bins).pdf
 
 # 评分
@@ -51,6 +59,9 @@ score_GAM%: concat.h5 GAM/%/model.rds
 
 score_GBM%: concat.h5 GBM/%/model.pkl
 	python3 draw.py validate --type GBM --model $(word 2,$^) --concat $<
+
+score_MLP%: concat.h5 MLP/%/model.pkl
+	python3 draw.py validate --type MLP --model $(word 2,$^) --concat $<
 
 score: score_$(default_method)$(default_bins)
 

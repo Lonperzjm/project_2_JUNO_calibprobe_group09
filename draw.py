@@ -201,7 +201,7 @@ if __name__ == "__main__":
     psr.add_argument("command", type=str, help="command")
     psr.add_argument("--concat", dest="concat", type=str, help="concat file")
     psr.add_argument("--model", type=str, help="model file")
-    psr.add_argument("--type", type=str, help="model type", choices=["GAM", "GBM"], default="GAM")
+    psr.add_argument("--type", type=str, help="model type", choices=["GAM", "GBM", "MLP"], default="GAM")
     psr.add_argument("-o", "--output", dest="opt", type=str, help="output file")
     args = psr.parse_args()
 
@@ -209,6 +209,9 @@ if __name__ == "__main__":
         from probe_gam import Probe
     elif args.type == "GBM":
         from probe_gbm import Probe
+    elif args.type == "MLP":
+        from probe_mlp import load_mlp_model
+        Probe = load_mlp_model
 
     if args.command == "draw":
         concat = ConcatInfo(args.concat)
