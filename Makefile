@@ -30,7 +30,11 @@ GBM/%/model.pkl: pre/%/s.pq pre/%/t.pq
 
 MLP/%/model.pkl: pre/%/s.pq pre/%/t.pq
 	mkdir -p $(@D)
-	python3 mlp.py -i $^ -o $@ --epochs 200 --lr 1e-3 --hidden 128 --layers 3 > $@.log
+	python3 mlp.py -i $^ -o $@ -g geo.h5 --epochs 100 --lr 1e-3 --hidden 256 --layers 4 --batch-size 4 > $@.log
+
+GNN/%/model.pkl: pre/%/s.pq pre/%/t.pq
+	mkdir -p $(@D)
+	python3 gnn.py -i $^ -o $@ -g geo.h5 --epochs 100 --lr 1e-3 --hidden 128 --layers 3 > $@.log
 
 # 默认版本
 default_method := MLP
@@ -50,6 +54,10 @@ draw/MLP%.pdf: concat.h5 MLP/%/model.pkl
 	mkdir -p $(@D)
 	python3 draw.py draw --type MLP --model $(word 2,$^) --concat $< -o $@
 
+draw/GNN%.pdf: concat.h5 GNN/%/model.pkl
+	mkdir -p $(@D)
+	python3 draw.py draw --type GNN --model $(word 2,$^) --concat $< -o $@
+
 draw: draw/$(default_method)$(default_bins).pdf
 
 # 评分
@@ -63,6 +71,9 @@ score_GBM%: concat.h5 GBM/%/model.pkl
 score_MLP%: concat.h5 MLP/%/model.pkl
 	python3 draw.py validate --type MLP --model $(word 2,$^) --concat $<
 
+score_GNN%: concat.h5 GNN/%/model.pkl
+	python3 draw.py validate --type GNN --model $(word 2,$^) --concat $<
+
 score: score_$(default_method)$(default_bins)
 
 all: draw score
@@ -73,6 +84,8 @@ clean:
 	rm -rf draw
 	rm -rf GAM
 	rm -rf GBM
+	rm -rf MLP
+	rm -rf GNN
 	rm -rf __pycache__
 
 .SECONDARY:
