@@ -149,21 +149,15 @@ class ProbeBase(metaclass=ABCMeta):
         float
             score.
         """
-        # 暂时注释掉is_consistent检查以提高性能
         # assert self.is_consistent(v_rs, v_thetas)
-        print(f"DEBUG: 跳过is_consistent检查，处理 {len(v_rs)} 个顶点和 {len(pe_rs)} 个PE")
 
-        # 优化：只计算一次get_mu
-        mu_values = self.get_mu(v_rs, v_thetas)
-        nonhit = np.sum(mu_values)
-        if mu_values.shape != v_rs.shape:
+        nonhit = np.sum(self.get_mu(v_rs, v_thetas))
+        if self.get_mu(v_rs, v_thetas).shape != v_rs.shape:
             raise ValueError("Arrays v_rs and mu have different shapes.")
 
         hit = self.get_lc(pe_rs, pe_thetas, pe_ts)
         if hit.shape != pe_rs.shape:
             raise ValueError("Arrays pe_rs and lc have different shapes.")
 
-        # 避免log(0)，设置最小值
-        hit = np.maximum(hit, 1e-10)
         hit = np.sum(np.log(hit))
         return hit - nonhit
