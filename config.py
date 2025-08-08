@@ -7,4 +7,4 @@ R0 = 17700
 # probe函数积分上限(ns)
 T_MAX = 1000
 # scale factor
-FACTOR = 1e4
+FACTOR = 1e5
