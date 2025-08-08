@@ -34,7 +34,7 @@ MLP/%/model.pkl: pre/%/s.pq pre/%/t.pq
 	python3 mlp.py -i $^ -o $@ > $@.log
 
 # 默认版本
-default_method := MLP
+default_method := GBM
 default_bins := 20_30
 
 # 绘图
