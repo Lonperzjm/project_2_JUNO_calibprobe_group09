@@ -40,39 +40,44 @@ class Probe(ProbeBase):
         """
         features = []
         
-        # 基本特征
-        features.extend([x, y])
+        # 基本特征 - 减小x,y的权重（与训练时保持一致）
+        x_weighted = x * 0.3  # 减小x的权重到30%
+        y_weighted = y * 0.3  # 减小y的权重到30%
+        features.extend([x_weighted, y_weighted])
+        
+        # 镜像参数 r: 径向距离 - 降低权重
+        r = np.sqrt(x**2 + y**2) * 0.6  # 将径向距离权重降低到60%
+        features.append(r)
         
         # 主要物理特征 1: (R_PMT - x)**2 + y**2
         dist_to_pmt_sq = (R_PMT - x)**2 + y**2
         features.append(dist_to_pmt_sq)
         
-        # 主要物理特征 2: y / (R_PMT - x)
-        # 避免除零错误
-        denominator_1 = R_PMT - x
-        y_over_rpmt_minus_x = np.where(np.abs(denominator_1) > 1e-8, 
-                                       y / denominator_1, 
-                                       np.sign(y) * 1e8)
-        features.append(y_over_rpmt_minus_x)
-        
-        # 主要物理特征 3: y / x
-        # 避免除零错误
-        y_over_x = np.where(np.abs(x) > 1e-8, 
-                            y / x, 
-                            np.sign(y) * 1e8)
-        features.append(y_over_x)
+        # 主要物理特征 2: y / sqrt((R_PMT - x)^2 + y^2) - 正弦特征
+        # 计算到PMT的距离
+        dist_to_pmt = np.sqrt((R_PMT - x)**2 + y**2)
+        y_sin_feature = np.where(
+            dist_to_pmt > 1e-8,
+            y / dist_to_pmt,
+            0.0  # 当距离为0时，正弦值为0
+        )
+        features.append(y_sin_feature)
         
         # 如果有时间特征
         if t is not None:
             t_norm = (t - self.t_min) / (self.t_max - self.t_min + 1e-8)
             features.append(t_norm)
             
-            # 时间与主要物理特征的交互
+            # 时间与主要物理特征的交互 - 使用降权重的坐标和径向距离
+            t_r = t_norm * r  # r已经是降权重的
             t_dist_to_pmt_sq = t_norm * dist_to_pmt_sq
-            t_y_over_rpmt_minus_x = t_norm * y_over_rpmt_minus_x
-            t_y_over_x = t_norm * y_over_x
+            t_y_sin_feature = t_norm * y_sin_feature
             
-            features.extend([t_dist_to_pmt_sq, t_y_over_rpmt_minus_x, t_y_over_x])
+            # 添加时间与降权重坐标的直接交互（权重更小）
+            t_x_weighted = t_norm * x_weighted
+            t_y_weighted = t_norm * y_weighted
+            
+            features.extend([t_r, t_dist_to_pmt_sq, t_y_sin_feature, t_x_weighted, t_y_weighted])
         
         return np.stack(features, axis=1)
 
