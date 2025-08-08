@@ -8,6 +8,7 @@ import multiprocessing.dummy as mp
 from coefficient import *
 from scipy import stats
 import os
+import time
 
 matplotlib.use("agg")
 
@@ -152,8 +153,15 @@ def verf(probe: ProbeBase, c: ConcatInfo, fig, ax):
 
     hist_PE, _, _ = np.histogram2d(c.f_pe_rs, c.f_pe_thetas, bins=Binning)
 
+    # 避免除零错误：将Amplitude中的0替换为一个很小的正数
+    Amplitude_safe = np.where(Amplitude > 0, Amplitude, 1e-10)
+    ratio = hist_PE / Amplitude_safe
+    
+    # 将原本Amplitude为0的位置的比值设为nan
+    ratio = np.where(Amplitude > 0, ratio, np.nan)
+
     X, Y = np.meshgrid(binθ, binr)
-    cm = ax.pcolormesh(X, Y, hist_PE / Amplitude, norm=LogNorm(), cmap="jet")
+    cm = ax.pcolormesh(X, Y, ratio, norm=LogNorm(vmin=1e-6), cmap="jet")
     fig.colorbar(cm)
 
 
@@ -168,8 +176,15 @@ def real_pie(c: ConcatInfo, fig, ax):
     hist_PE, binr, binθ = np.histogram2d(c.f_pe_rs, c.f_pe_thetas, bins=Binning)
     hist_predict, _, _ = np.histogram2d(c.f_v_rs, c.f_v_thetas, bins=Binning)
 
+    # 避免除零错误：将hist_predict中的0替换为一个很小的正数
+    hist_predict_safe = np.where(hist_predict > 0, hist_predict, 1e-10)
+    ratio = hist_PE / hist_predict_safe
+    
+    # 将原本hist_predict为0的位置的比值设为0（或nan）
+    ratio = np.where(hist_predict > 0, ratio, np.nan)
+
     X, Y = np.meshgrid(binθ, binr)
-    cm = ax.pcolormesh(X, Y, hist_PE / hist_predict, norm=LogNorm(), cmap="jet")
+    cm = ax.pcolormesh(X, Y, ratio, norm=LogNorm(vmin=1e-6), cmap="jet")
     fig.colorbar(cm)
 
 
@@ -184,14 +199,22 @@ def Validate(probe: ProbeBase, c: ConcatInfo):
     return probe.validate(c.v_rs, c.v_thetas, c.pe_rs, c.pe_thetas, c.pe_ts)
 
 
-def get_probe(fn) -> ProbeBase:
-    """Detemine the right probe from the coefficients.
+def get_probe(fn, model_type="GAM") -> ProbeBase:
+    """Determine the right probe from the coefficients.
 
+    Args:
+        fn: str, model file path
+        model_type: str, model type ("GAM", "GBM", "MLP")
+    
     See Also
     --------
     coefficient.ProbeBase
     """
-    return Probe(fn)
+    if model_type == "MLP":
+        # 对于MLP，启用快速模式以提高画图速度
+        return Probe(fn, fast_mode=True)
+    else:
+        return Probe(fn)
 
 
 if __name__ == "__main__":
@@ -201,14 +224,19 @@ if __name__ == "__main__":
     psr.add_argument("command", type=str, help="command")
     psr.add_argument("--concat", dest="concat", type=str, help="concat file")
     psr.add_argument("--model", type=str, help="model file")
-    psr.add_argument("--type", type=str, help="model type", choices=["GAM", "GBM"], default="GAM")
+    psr.add_argument("--type", type=str, help="model type", choices=["GAM", "GBM", "MLP"], default="GAM")
     psr.add_argument("-o", "--output", dest="opt", type=str, help="output file")
     args = psr.parse_args()
 
+    # 根据model type导入相应的Probe类和依赖项
     if args.type == "GAM":
         from probe_gam import Probe
     elif args.type == "GBM":
         from probe_gbm import Probe
+    elif args.type == "MLP":
+        # 导入MLP相关的类定义，确保pickle能找到它们
+        from mlp import PhotonPropagationMLP, MLPWrapper
+        from probe_mlp import Probe
 
     if args.command == "draw":
         concat = ConcatInfo(args.concat)
@@ -251,7 +279,7 @@ if __name__ == "__main__":
             return fig
 
         with PdfPages(args.opt) as pp:
-            probe = get_probe(args.model)
+            probe = get_probe(args.model, args.type)
 
             
             figures = []
@@ -269,7 +297,7 @@ if __name__ == "__main__":
 
     elif args.command == "validate":
         concat = ConcatInfo(args.concat)
-        probe = get_probe(args.model)
+        probe = get_probe(args.model, args.type)
         s = Validate(probe, concat)
         if "JUNOPROBE_SCORE" in os.environ:
             t = time.time()
