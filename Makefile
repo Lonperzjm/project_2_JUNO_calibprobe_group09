@@ -30,7 +30,8 @@ GBM/%/model.pkl: pre/%/s.pq pre/%/t.pq
 
 MLP/%/model.pkl: pre/%/s.pq pre/%/t.pq
 	mkdir -p $(@D)
-	python3 mlp.py -i $^ -o $@ --epochs 100 --lr 1e-3 --hidden 256 --layers 4 --batch-size 4 > $@.log
+	pip install torch pandas scikit-learn
+	python3 mlp.py -i $^ -o $@ > $@.log
 
 # 默认版本
 default_method := MLP
@@ -69,7 +70,7 @@ all: draw score
 .PHONY: all
 
 clean:
-#	rm -rf pre
+	rm -rf pre
 	rm -rf draw
 	rm -rf GAM
 	rm -rf GBM

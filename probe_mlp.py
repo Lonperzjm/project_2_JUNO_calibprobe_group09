@@ -13,12 +13,13 @@ class Probe(ProbeBase):
     MLP Probe类 - 与GAM/GBM接口完全兼容
     """
     
-    def __init__(self, fn):
+    def __init__(self, fn, fast_mode=False):
         """
         加载MLP模型
         
         Args:
             fn: str, 模型文件路径
+            fast_mode: bool, 是否启用快速模式（用于画图，会降低精度但提高速度）
         """
         with open(fn, "rb") as fin:
             models = pickle.load(fin)
@@ -27,6 +28,19 @@ class Probe(ProbeBase):
         self.model_s = models["model_s"]
         self.model_t = models["model_t"]
         self.t_binwidth = models["t_binwidth"]
+        self.fast_mode = fast_mode
+        
+        # 提取归一化参数
+        if "normalization_params" in models:
+            self.normalization_params = models["normalization_params"]
+            self.spatial_scale = self.normalization_params['spatial_scale']
+            self.temporal_scale = self.normalization_params['temporal_scale']
+        else:
+            # 向后兼容：如果没有归一化参数，使用默认值
+            from config import R0
+            self.spatial_scale = R0
+            self.temporal_scale = 1000.0
+            print("Warning: 使用默认归一化参数，建议重新训练模型")
         
         # 设置设备
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -59,14 +73,70 @@ class Probe(ProbeBase):
         x = (rs * np.cos(thetas)).flatten()
         y = (rs * np.sin(thetas)).flatten()
 
-        # 创建输入特征：[x, y, log_nEV]
-        log_nEV = np.zeros_like(x)  # 与GAM/GBM保持一致
-        X = np.stack([x, y, log_nEV], axis=1)
+        # 特征归一化：应用与训练时相同的归一化
+        x_norm = x / self.spatial_scale
+        y_norm = y / self.spatial_scale
         
-        # 预测（使用空间模型）
-        pred = self.model_s.predict(X)
+        # 创建输入特征：[x_norm, y_norm]
+        X = np.stack([x_norm, y_norm], axis=1)
+        
+        n_samples = len(X)
+        
+        # 如果数据量过大，进行智能采样以提高画图速度
+        max_samples_for_plotting = 50000 if self.fast_mode else 100000  # 快速模式使用更少样本
+        
+        if n_samples > max_samples_for_plotting:
+            print(f"Large dataset detected ({n_samples} points). Using sampling for faster plotting...")
+            # 均匀采样策略
+            sample_indices = np.linspace(0, n_samples-1, max_samples_for_plotting, dtype=int)
+            X_sampled = X[sample_indices]
+            
+            # 预测采样数据
+            pred_sampled = self.model_s.predict(X_sampled)
+            
+            if self.fast_mode:
+                # 快速模式：使用线性插值但样本更少
+                from scipy.interpolate import griddata
+                
+                points_sampled = X_sampled[:, :2]  # [x, y]
+                points_full = X[:, :2]
+                
+                pred = griddata(points_sampled, pred_sampled, points_full, method='linear', fill_value=0.0)
+                
+                print(f"Fast linear interpolation completed")
+            else:
+                # 正常模式：使用线性插值（较慢但精度更高）
+                from scipy.interpolate import griddata
+                
+                points_sampled = X_sampled[:, :2]  # [x, y]
+                points_full = X[:, :2]
+                
+                pred = griddata(points_sampled, pred_sampled, points_full, method='linear', fill_value=0.0)
+                
+                print(f"Linear interpolation completed for {n_samples} points from {max_samples_for_plotting} samples")
+        else:
+            # 批处理预测以避免内存问题和提高效率
+            batch_size = 10000  # 每次处理1万个点
+            
+            if n_samples <= batch_size:
+                # 小数据直接处理
+                pred = self.model_s.predict(X)
+            else:
+                # 大数据分批处理
+                pred = np.zeros(n_samples, dtype=np.float32)
+                print(f"Processing {n_samples} points in batches of {batch_size}...")
+                
+                for i in range(0, n_samples, batch_size):
+                    end_idx = min(i + batch_size, n_samples)
+                    batch_X = X[i:end_idx]
+                    pred[i:end_idx] = self.model_s.predict(batch_X)
+                    
+                    # 进度提示
+                    if (i // batch_size) % 10 == 0:
+                        progress = (end_idx / n_samples) * 100
+                        print(f"Progress: {progress:.1f}% ({end_idx}/{n_samples})")
+        
         result = pred.reshape(shape)
-
         return result / FACTOR
 
     def get_lc(self, rs, thetas, ts):
@@ -86,24 +156,46 @@ class Probe(ProbeBase):
         y = (rs * np.sin(thetas)).flatten()
         t = ts.flatten()
         
-        # 创建输入特征：[x, y, t, log_nEV]
-        log_nEV = np.zeros_like(x)  # 与GAM/GBM保持一致
-        X = np.stack([x, y, t, log_nEV], axis=1)
+        # 特征归一化：应用与训练时相同的归一化
+        x_norm = x / self.spatial_scale
+        y_norm = y / self.spatial_scale
+        t_norm = t / self.temporal_scale
         
-        # 预测（使用时间模型）
-        pred = self.model_t.predict(X)
+        # 创建输入特征：[x_norm, y_norm, t_norm]
+        X = np.stack([x_norm, y_norm, t_norm], axis=1)
+        
+        # 批处理预测以避免内存问题和提高效率
+        batch_size = 10000  # 每次处理1万个点
+        n_samples = len(X)
+        
+        if n_samples <= batch_size:
+            # 小数据直接处理
+            pred = self.model_t.predict(X)
+        else:
+            # 大数据分批处理
+            pred = np.zeros(n_samples, dtype=np.float32)
+            print(f"Processing temporal data: {n_samples} points in batches of {batch_size}...")
+            
+            for i in range(0, n_samples, batch_size):
+                end_idx = min(i + batch_size, n_samples)
+                batch_X = X[i:end_idx]
+                pred[i:end_idx] = self.model_t.predict(batch_X)
+                
+                # 进度提示
+                if (i // batch_size) % 10 == 0:
+                    progress = (end_idx / n_samples) * 100
+                    print(f"Temporal progress: {progress:.1f}% ({end_idx}/{n_samples})")
+        
         result = pred.reshape(shape)
-        
         return result / FACTOR / self.t_binwidth
 
-    def predict_spatial(self, x, y, log_nEV=0.0):
+    def predict_spatial(self, x, y):
         """
-        空间预测的便捷接口
+        空间预测的便捷接口，去除nEV参数
         
         Args:
             x: float or ndarray, x坐标
             y: float or ndarray, y坐标
-            log_nEV: float, log(nEV)值
         
         Returns:
             predictions: float or ndarray, PE强度预测
@@ -111,21 +203,19 @@ class Probe(ProbeBase):
         if np.isscalar(x):
             x, y = np.array([x]), np.array([y])
         
-        log_nEV_array = np.full_like(x, log_nEV)
-        X = np.stack([x, y, log_nEV_array], axis=1)
+        X = np.stack([x, y], axis=1)
         
         pred = self.model_s.predict(X)
         return pred if len(pred) > 1 else pred[0]
 
-    def predict_temporal(self, x, y, t, log_nEV=0.0):
+    def predict_temporal(self, x, y, t):
         """
-        时间预测的便捷接口
+        时间预测的便捷接口，去除nEV参数
         
         Args:
             x: float or ndarray, x坐标
             y: float or ndarray, y坐标
             t: float or ndarray, 时间
-            log_nEV: float, log(nEV)值
         
         Returns:
             predictions: float or ndarray, PE强度预测
@@ -133,8 +223,7 @@ class Probe(ProbeBase):
         if np.isscalar(x):
             x, y, t = np.array([x]), np.array([y]), np.array([t])
         
-        log_nEV_array = np.full_like(x, log_nEV)
-        X = np.stack([x, y, t, log_nEV_array], axis=1)
+        X = np.stack([x, y, t], axis=1)
         
         pred = self.model_t.predict(X)
         return pred if len(pred) > 1 else pred[0]
